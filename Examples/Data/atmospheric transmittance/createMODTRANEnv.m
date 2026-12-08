@@ -136,26 +136,58 @@ any_radiant = false;
 for ie = 1:nE
     zen = zen_sorted(ie);
     for ih = 1:nH
-        if useLegacyAzi
-            % Use legacy zen-only files (replicated across headings)
-            key = mapKey(zen, NaN);
-            if ~isKey(fileMap, key)
-                error('Missing legacy MODTRAN output for zen=%d (expected key %s)', zen, key);
-            end
-        else
-            azi = Headings(ih);
-            key = mapKey(zen, azi);
-            if ~isKey(fileMap, key)
-                % fallback: if a zen-only file exists use that
-                keyLegacy = mapKey(zen, NaN);
+        % Look up MODTRAN file for each zenith/heading
+
+        if zen == 0
+            %  Reuse any available zen=0 MODTRAN file for all headings
+            keysAll = fileMap.keys;
+
+            % Find a zen=0 file containing an azimuth token
+            idx = find(cellfun(@(s) ...
+                startsWith(s, 'zen_0_azi_'), keysAll), 1);
+
+            if ~isempty(idx)
+                key = keysAll{idx};
+
+            else
+                % Alternatively, use a legacy zen-only file
+                keyLegacy = mapKey(0, NaN);
+
                 if isKey(fileMap, keyLegacy)
                     key = keyLegacy;
                 else
-                    error('Missing MODTRAN output for azi=%d zen=%d (expected key %s)', azi, zen, key);
+                    error('Missing MODTRAN output for zen=0');
+                end
+            end
+
+        elseif useLegacyAzi
+            % Legacy zen-only files are replicated across headings
+            key = mapKey(zen, NaN);
+
+            if ~isKey(fileMap, key)
+                error('Missing legacy MODTRAN output for zen=%d', zen);
+            end
+
+        else
+            % Normal lookup: match both zenith and azimuth
+            azi = Headings(ih);
+            key = mapKey(zen, azi);
+
+            if ~isKey(fileMap, key)
+
+                % Fallback to zen-only file if one exists
+                keyLegacy = mapKey(zen, NaN);
+
+                if isKey(fileMap, keyLegacy)
+                    key = keyLegacy;
+                else
+                    error(['Missing MODTRAN output for azi=%d zen=%d ' ...
+                           '(expected key %s)'], azi, zen, key);
                 end
             end
         end
 
+        % Retrieve the selected file
         fname = fileMap(key);
         try
             [wav_i, tr_i, rad_i, meta_i] = utilities.readModtranFile(fname);
