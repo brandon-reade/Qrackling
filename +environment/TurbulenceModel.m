@@ -39,6 +39,8 @@ classdef TurbulenceModel
         % the fried parameter (length scale of turbulence at the receiver)
         % in m. By default, this is calculated, but can be set instead
         r0 (1,:) {mustBeNonnegative} = []
+
+        powers (1,:) {mustBeInteger, mustBeNonnegative} = [0, 0, 10]        % used for the coefficients in HV model (C has h^10 term)
     end
 
 
@@ -66,6 +68,8 @@ classdef TurbulenceModel
                 options.r0 {mustBeNonnegative,mustBeScalarOrEmpty} = []
             end
 
+            hv.powers = [0, 0, 10];
+
             % No preset: must provide magnitudes and heights, or r0
             if isequal(options.Preset, 'none')
                 if isempty(options.r0)
@@ -86,20 +90,27 @@ classdef TurbulenceModel
 
             % Otherwise, apply preset
             switch options.Preset
+            
                 case 'HV5-7'
                     hv.magnitudes = [17e-15, 27e-17, 3.59e-53];
-
+                    hv.powers = [0, 0, 10];
+            
                 case '2HV5-7'
                     hv.magnitudes = [34e-15, 54e-17, 7.18e-53];
-
+                    hv.heights = [100, 1500, 1000];
+                    hv.powers = [0, 0, 10];
+            
                 case 'HV10-10'
                     hv.magnitudes = [4.5e-15, 9e-17, 2e-53];
-
+                    hv.powers = [0, 0, 10];
+            
                 case 'HV15-12'
                     hv.magnitudes = [2e-15, 7e-17, 1.54e-53];
-
+                    hv.powers = [0, 0, 10];
+            
                 case 'none'
                     % Already handled above
+            
             end
         end
 
@@ -122,16 +133,18 @@ classdef TurbulenceModel
                 TurbulenceModel environment.TurbulenceModel
                 h {mustBeNonnegative}
             end
-
-            % Initialise total turbulence strength
-            cn2_val = 0;
-
-            % Sum exponential contributions
+        
+            cn2_val = zeros(size(h));
+        
             for i = 1:numel(TurbulenceModel.magnitudes)
+        
                 cn2_val = cn2_val + ...
                     TurbulenceModel.magnitudes(i) .* ...
-                    exp(-h / TurbulenceModel.heights(i));
+                    h.^TurbulenceModel.powers(i) .* ...
+                    exp(-h ./ TurbulenceModel.heights(i));
+        
             end
+        
         end
 
 
@@ -184,8 +197,8 @@ classdef TurbulenceModel
                         ((1 - (h - bottom) ./ (top - bottom)) .^ (5/3));
 
                 case nodes.LinkDirection.Downlink
-                    integrand = @(h, top, bottom) cn2(TurbulenceModel, h) .* ...
-                        (((h - bottom) ./ (top - bottom)) .^ (5/3));
+                    integrand = @(h, top, bottom) cn2(TurbulenceModel, h) .* ...            %  (same as uplink) as the r0 value is still evaluated at the same point (by the OGS)
+                        ((1 - (h - bottom) ./ (top - bottom)) .^ (5/3));
 
                 case nodes.LinkDirection.Intersatellite
                     integrand = @(h, top, bottom) zeros(size(h));
