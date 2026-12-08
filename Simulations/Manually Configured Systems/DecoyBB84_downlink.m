@@ -6,16 +6,24 @@
 %% Configure MODTRAN Data
 repo_root = utilities.addUserPath('~\Documents\GitHub\Qrackling');         
 
-% Night
-modtran_dir1 = fullfile(repo_root,...
-    '+modtran\Data\HOGS\HOGS_moon_May15_03h05_10kmvis_300to10000_zenstep10_azistep30');
-
 % dawn
+modtran_dir1 = fullfile(repo_root,...
+    '+modtran\Data\HOGS\HOGS_sun_Jun21_0345UTC_vis5km');  % dawn summer 4am (vis 5km)
+modtran_dir1 = fullfile(repo_root,...
+    '+modtran\Data\HOGS\HOGS_sun_Jun21_0345UTC_vis23km');  % dawn summer 4am (vis 23km)
+
+% daytime
+modtran_dir1 = fullfile(repo_root,...
+    '+modtran\Data\HOGS\HOGS_sun_Jun21_1430UTC_vis5km');
+modtran_dir = fullfile(repo_root,...
+    '+modtran\Data\HOGS\HOGS_sun_Jun21_1430UTC_vis23km');
+
+% old
 modtran_dir1 = fullfile(repo_root,...
     '+modtran\Data\HOGS\HOGS_sun_Jan3_8am_1kmvis_300to10000_zenstep10_azistep30');  % dawn winter 8am (vis 1km)   
 modtran_dir1 = fullfile(repo_root,...
-    '+modtran\Data\HOGS\HOGS_sun_Jun21_03h00_1kmvis_300to10000_zenstep10_azistep30');  % dawn summer 4am (vis 1km)
-modtran_dir  = fullfile(repo_root,...
+    '+modtran\Data\HOGS\HOGS_moon_May15_03h05_10kmvis_300to10000_zenstep10_azistep30');
+modtran_dir1  = fullfile(repo_root,...
     '+modtran\Data\HOGS\HOGS_sun_Jun21_5am_5kmvis_300to10000_zenstep10_azistep30');  % dawn 5am summer
 modtran_dir1 = fullfile(repo_root,...
     '+modtran\Data\HOGS\HOGS_sun_Jun21_5am_500mvis_fog_radiative_300to10000_zenstep10_azistep30');  % dawn 4am summer radiative fog
@@ -23,11 +31,8 @@ modtran_dir1 = fullfile(repo_root,...
     '+modtran\Data\HOGS\HOGS_sun_Jun21_04h00_10kmvis_300to10000_zenstep10_azistep30');
 modtran_dir1 = fullfile(repo_root,...
     '+modtran\Data\HOGS\HOGS_sun_Jun21_04h00_10kmvis_cirrus_300to10000_zenstep10_azistep30');
-
-
-% daytime
 modtran_dir1 = fullfile(repo_root,...
-    '+modtran\Data\HOGS\HOGS_sun_Jun21_2pm_23kmvis_300to10000_zenstep10_azistep30');
+    '+modtran\Data\HOGS\HOGS_moon_May15_03h05_10kmvis_300to10000_zenstep10_azistep30');
 
 % goldstone
 modtran_dir1 = fullfile(repo_root,...
@@ -41,11 +46,11 @@ addpath(fullfile(repo_root));
 
 %% 1. Choose parameters
 % plotting options
-plot_each_pass              = true;
-plot_compare                = true;
+plot_each_pass              = false;
+plot_compare                = false;
 plot_loss_comparison        = true;
 plot_link_loss_comparison   = false;
-plot_background_counts      = true;
+plot_background_counts      = false;
 plot_orbit_summary          = false;
 plot_detectors              = false;
 plot_doppler_shift          = false;
@@ -55,17 +60,24 @@ plot_3D_spectral_map        = false;
 plot_spectral_comparison    = false;
 LOS_at_time                 = false;
 tx_debug                    = false;
-export_results              = true;
+export_results              = false;
 
 % system configuration
 small_sat                   = false;                                        % false for cubesat settings
 ideal_pass                  = false;                                         % satellite pass
 
 % tle
+tle = [                                                                     % SPQOC TLE 21st June (18hrs old)
+"1 68423U 26067H   26173.32123734  .00003450  00000-0  16863-3 0  9997"
+"2 68423  97.4504 131.7286 0001317  97.9047 262.2337 15.18895424 12724" 
+];
+
+%{
 tle = [
 "1 68423U 26067H   26167.85318104  .00003824  00000-0  18679-3 0  9997"         %  Taken in May:    "1 68423U 26067H   26125.81533466  .00005781  00000-0  28377-3 0  9997"
 "2 68423  97.4507 126.3372 0001306  88.6179 271.5205 15.18855094 11897"         %                   "2 68423  97.4486  84.9092 0002633  85.9306 274.2229 15.18469238  5516"
 ];
+%}
 
 
 
@@ -79,8 +91,8 @@ OrbitDataFileLocation='500kmSSOrbitLLAT.txt';
 Receiver_Telescope_Diameter = 0.7;
 Receiver_Jitter             = 1E-6;
 Rep_Rate                    = 1E9;
-%Time_Gate_Width             = 100E-12;                                      % times in s (@1GHz: ~200ps best for 1550, ~35 best for 2140)
-Spectral_Filter_Width       = 0.16;                                          % spectral width in nm (0.1nm possible but difficult, 1nm possible, 10-12nm standard)
+%Time_Gate_Width             = 100E-12;                                     % times in s (@1GHz: ~200ps best for 1550, ~35 best for 2140)
+Spectral_Filter_Width       = 0.16;                                            % spectral width in nm. 0.16nm used for Daytime Micius, 1nm-3 or up to 10nm is typical.
 
 % decoy state parameters
 % as per: https://opg.optica.org/oe/fulltext.cfm?uri=oe-32-15-26776
@@ -229,7 +241,11 @@ if plot_trans_rad
     for i = 1:length(zen_angles)
         cases(i).dir     = modtran_dir;
         cases(i).zen_deg = zen_angles(i);
-        cases(i).azi_deg = azi;
+        if zen_angles(i) == 0
+            cases(i).azi_deg = 0;
+        else
+            cases(i).azi_deg = azi;
+        end
         cases(i).label   = sprintf('%d° Zen', zen_angles(i));
     end
     % Set options and plot
@@ -341,6 +357,8 @@ function Env = buildEnvironment(env_dir)
 
     % optionally set a turbulence model
     Env.turbulence_model = environment.TurbulenceModel('Preset','HV10-10');   % or 'HV5-7': sea level, '2HV5-7': bad day at sea level,  'HV10-10': typical astronomical , 'HV15-12' excellent site
+    r0 = Env.turbulence_model.r0;
+    fprintf("Fried Parameter: %.3g",r0)
     
     %{
     Env.turbulence_model = environment.Turbulence_Model( ...
@@ -373,14 +391,10 @@ function SimSat = createSatellite(Wavelength, OrbitDataFileLocation, RepetitionR
             'OrbitDataFileLocation', OrbitDataFileLocation);
     else
         % Using start/stop time
-        %StartTime = datetime(2026,7,21,13,40,0,'TimeZone','UTC');
-        %StopTime  = datetime(2026,7,21,14,0,0,'TimeZone','UTC');
-        StartTime = datetime(2026,7,21,3,0,0,'TimeZone','UTC');
-        StopTime  = datetime(2026,7,21,3,15,0,'TimeZone','UTC');
-        %StartTime = datetime(2026,6,23,3,0,0,'TimeZone','UTC');
-        %StopTime  = datetime(2026,6,23,3,20,0,'TimeZone','UTC'); 
-        %StartTime = datetime(2026,5,8,3,0,0,'TimeZone','UTC');
-        %StopTime  = datetime(2026,5,8,4,0,0,'TimeZone','UTC');
+        StartTime = datetime(2026,6,21,14,30,0,'TimeZone','UTC');
+        StopTime  = datetime(2026,6,21,14,40,0,'TimeZone','UTC');
+        %StartTime = datetime(2026,6,21,3,40,0,'TimeZone','UTC');
+        %StopTime  = datetime(2026,6,21,3,55,0,'TimeZone','UTC');
         
         SimSat = nodes.Satellite(TxTelescope, 'Source', Src, ...
             'TLE', tle, ...
