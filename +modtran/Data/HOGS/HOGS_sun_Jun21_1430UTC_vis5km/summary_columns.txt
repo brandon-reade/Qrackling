@@ -1,0 +1,215 @@
+Summary file column descriptions
+==================================
+
+Case / geometry columns
+-----------------------
+case_index
+    1-based case number within the dataset. The same LOS has the same index in the angle and iday files.
+method
+    Sun/moon geometry method: 'angle' = IPARM=2 with Skyfield zenith + relative azimuth; 'iday' = MODTRAN computes it (IPARM=1 sun, IPARM=0 moon).
+name
+    MODTRANINPUT.NAME for the case (also the output file stem).
+csv
+    Expected output file name (CSVPRNT). Analysis scripts use this to find the result.
+lat
+    Observer latitude [deg N].
+lon
+    Observer longitude [deg East positive].
+alt_m
+    Observer altitude above sea level [m].
+hour
+    UTC time of day as decimal hours (3.75 = 03:45).
+source
+    Extraterrestrial source: sun, moon or none.
+los_zen_deg
+    Line-of-sight zenith angle at the observer [deg]; 0 = straight up, 90 = horizon.
+los_az_deg
+    Line-of-sight azimuth [deg East of North]. Only one azimuth is used at zenith 0.
+iday
+    Day of year (1-365) used for Earth-Sun distance scaling.
+path
+    Path type: 3a = ITYPE 3 (slant path to space); 2a = ITYPE 2 (between two altitudes, H2ALT = top of atmosphere).
+body_az_deg
+    Skyfield topocentric azimuth of the source [deg East of North] (refracted if --refract was used).
+body_zen_deg
+    Skyfield topocentric zenith of the source [deg]. > 90 means below the horizon.
+rec_az_deg
+    Source azimuth rebuilt from the values written to MODTRAN [deg].
+rec_zen_deg
+    Source zenith rebuilt from the values written to MODTRAN [deg].
+scatter_true_deg
+    Angle between the LOS and the source from Skyfield vectors [deg]. This is the keep-out angle.
+scatter_rec_deg
+    Same angle rebuilt from the MODTRAN inputs [deg].
+scatter_err_deg
+    scatter_rec_deg - scatter_true_deg. ~0 for 'angle'; ~0.1 deg for 'iday' (approximate ephemeris).
+
+MODTRAN input parameters (modtran_*)
+------------------------------------
+modtran_NAME
+    Case name.  [value written to the MODTRAN JSON]
+modtran_DESCRIPTION
+    Free-text case description.  [value written to the MODTRAN JSON]
+modtran_CASE
+    Case number written to MODTRAN.  [value written to the MODTRAN JSON]
+modtran_RTOPTIONS_MODTRN
+    Band model / algorithm (RT_CORRK_FAST = correlated-k).  [value written to the MODTRAN JSON]
+modtran_RTOPTIONS_LYMOLC
+    Include Lyman-alpha / extra molecular continua flag.  [value written to the MODTRAN JSON]
+modtran_RTOPTIONS_T_BEST
+    Use best-estimate transmittance algorithm.  [value written to the MODTRAN JSON]
+modtran_RTOPTIONS_IMULT
+    Multiple scattering treatment (RT_DISORT_AT_OBS = DISORT at the observer).  [value written to the MODTRAN JSON]
+modtran_RTOPTIONS_DISALB
+    Output DISORT albedo/diagnostic flag.  [value written to the MODTRAN JSON]
+modtran_RTOPTIONS_NSTR
+    Number of DISORT streams.  [value written to the MODTRAN JSON]
+modtran_RTOPTIONS_SOLCON
+    Solar constant scaling (0 = default).  [value written to the MODTRAN JSON]
+modtran_RTOPTIONS_IEMSCT
+    Radiance mode: solar+thermal, lunar+thermal or transmittance only.  [value written to the MODTRAN JSON]
+modtran_ATMOSPHERE_MODEL
+    Base atmosphere profile (e.g. mid-latitude summer/winter).  [value written to the MODTRAN JSON]
+modtran_ATMOSPHERE_M2_RHC
+    Atmosphere profile option flag (as set in sections()).  [value written to the MODTRAN JSON]
+modtran_ATMOSPHERE_CO2MX
+    CO2 mixing ratio [ppmv]; 0 = model default.  [value written to the MODTRAN JSON]
+modtran_AEROSOLS_IHAZE
+    Boundary-layer aerosol model.  [value written to the MODTRAN JSON]
+modtran_AEROSOLS_IVULCN
+    Stratospheric / volcanic aerosol model.  [value written to the MODTRAN JSON]
+modtran_AEROSOLS_ICLD
+    Cloud / rain model.  [value written to the MODTRAN JSON]
+modtran_AEROSOLS_ISEASN
+    Seasonal aerosol profile selector.  [value written to the MODTRAN JSON]
+modtran_AEROSOLS_VIS
+    Meteorological visibility [km] (Koschmieder).  [value written to the MODTRAN JSON]
+modtran_SURFACE_SURFTYPE
+    Surface reflectance type.  [value written to the MODTRAN JSON]
+modtran_SURFACE_NSURF
+    Number of surfaces.  [value written to the MODTRAN JSON]
+modtran_SURFACE_SURFP_CSALB
+    Surface albedo spectrum used (e.g. LAMB_URBAN).  [value written to the MODTRAN JSON]
+modtran_SPECTRAL_V1
+    Lower spectral bound in the units set by FLAGS[0].  [value written to the MODTRAN JSON]
+modtran_SPECTRAL_V2
+    Upper spectral bound in the same units.  [value written to the MODTRAN JSON]
+modtran_SPECTRAL_DV
+    Output spectral step in the same units.  [value written to the MODTRAN JSON]
+modtran_SPECTRAL_FWHM
+    Slit-function FWHM in the same units.  [value written to the MODTRAN JSON]
+modtran_SPECTRAL_XFLAG
+    Abscissa unit of the .plt/.psc files (W, M or N).  [value written to the MODTRAN JSON]
+modtran_SPECTRAL_FLAGS
+    FLAGS string. Char 0 = spectral units (N = nm, W = cm-1, M = um); char 1 = slit shape (G = Gaussian).  [value written to the MODTRAN JSON]
+modtran_SPECTRAL_MLFLX
+    Number of altitude levels for flux output (-1 as written by this generator).  [value written to the MODTRAN JSON]
+modtran_SPECTRAL_LBMNAM
+    Band-model file selector flag.  [value written to the MODTRAN JSON]
+modtran_SPECTRAL_BMNAME
+    Band-model root name (resolution of the band model).  [value written to the MODTRAN JSON]
+modtran_GEOMETRY_H1ALT
+    Observer altitude [km].  [value written to the MODTRAN JSON]
+modtran_GEOMETRY_OBSZEN
+    Observer zenith angle of the LOS [deg].  [value written to the MODTRAN JSON]
+modtran_GEOMETRY_IDAY
+    Day of year.  [value written to the MODTRAN JSON]
+modtran_GEOMETRY_ITYPE
+    Path type: 2 = between two altitudes, 3 = slant to space/ground.  [value written to the MODTRAN JSON]
+modtran_GEOMETRY_H2ALT
+    Final altitude [km]: top of atmosphere for 2a, 0 for 3a.  [value written to the MODTRAN JSON]
+modtran_GEOMETRY_IPARM
+    Solar/lunar geometry selector (2 = zenith + relative azimuth; 1 = lat/lon + GMTIME; 0 = sub-point).  [value written to the MODTRAN JSON]
+modtran_GEOMETRY_PARM1
+    IPARM 2: relative azimuth [deg]. IPARM 0/1: observer latitude [deg N].  [value written to the MODTRAN JSON]
+modtran_GEOMETRY_PARM2
+    IPARM 2: source zenith [deg]. IPARM 0/1: observer longitude [deg West, 0-360].  [value written to the MODTRAN JSON]
+modtran_FILEOPTIONS_CSVPRNT
+    Name of the CSV output requested from MODTRAN.  [value written to the MODTRAN JSON]
+
+Generator options (arg_*)
+-------------------------
+arg_year
+    Value of the generator option --year used to produce this dataset.
+arg_month
+    Value of the generator option --month used to produce this dataset.
+arg_day
+    Value of the generator option --day used to produce this dataset.
+arg_hour
+    Value of the generator option --hour used to produce this dataset.
+arg_lat
+    Value of the generator option --lat used to produce this dataset.
+arg_lon
+    Value of the generator option --lon used to produce this dataset.
+arg_alt_m
+    Value of the generator option --alt_m used to produce this dataset.
+arg_zen_min
+    Value of the generator option --zen_min used to produce this dataset.
+arg_zen_max
+    Value of the generator option --zen_max used to produce this dataset.
+arg_zen_step
+    Value of the generator option --zen_step used to produce this dataset.
+arg_azi_min
+    Value of the generator option --azi_min used to produce this dataset.
+arg_azi_max
+    Value of the generator option --azi_max used to produce this dataset.
+arg_azi_step
+    Value of the generator option --azi_step used to produce this dataset.
+arg_wmin
+    Value of the generator option --wmin used to produce this dataset.
+arg_wmax
+    Value of the generator option --wmax used to produce this dataset.
+arg_wstep
+    Value of the generator option --wstep used to produce this dataset.
+arg_fwhm
+    Value of the generator option --fwhm used to produce this dataset.
+arg_source
+    Value of the generator option --source used to produce this dataset.
+arg_lun_phase
+    Value of the generator option --lun_phase used to produce this dataset.
+arg_word
+    Value of the generator option --word used to produce this dataset.
+arg_json_name
+    Value of the generator option --json_name used to produce this dataset.
+arg_out_csv
+    Value of the generator option --out_csv used to produce this dataset.
+arg_visib_km
+    Value of the generator option --visib_km used to produce this dataset.
+arg_clouds
+    Value of the generator option --clouds used to produce this dataset.
+arg_aerosol_model
+    Value of the generator option --aerosol_model used to produce this dataset.
+arg_strato_model
+    Value of the generator option --strato_model used to produce this dataset.
+arg_atm_model
+    Value of the generator option --atm_model used to produce this dataset.
+arg_refract
+    Value of the generator option --refract used to produce this dataset.
+arg_mode
+    Value of the generator option --mode used to produce this dataset.
+arg_path
+    Value of the generator option --path used to produce this dataset.
+arg_toa_km
+    Value of the generator option --toa_km used to produce this dataset.
+arg_sun_mode
+    Value of the generator option --sun_mode used to produce this dataset.
+arg_relaz_sign
+    Value of the generator option --relaz_sign used to produce this dataset.
+arg_relaz_offset
+    Value of the generator option --relaz_offset used to produce this dataset.
+arg_print_n
+    Value of the generator option --print_n used to produce this dataset.
+arg_tol_angle
+    Value of the generator option --tol_angle used to produce this dataset.
+arg_tol_iday
+    Value of the generator option --tol_iday used to produce this dataset.
+arg_spec_units
+    Value of the generator option --spec_units used to produce this dataset.
+arg_doc_txt
+    Value of the generator option --doc_txt used to produce this dataset.
+
+Notes
+-----
+Angles are in degrees. Azimuth is East of North. Zenith is measured from vertical.
+Output radiance units depend on FLAGS[0]: nm -> uW cm-2 sr-1 nm-1; cm-1 -> W cm-2 sr-1 (cm-1)-1; um -> W cm-2 sr-1 um-1.
+The relative-azimuth convention (arg_relaz_sign, arg_relaz_offset) was validated by comparing 'angle' and 'iday' runs.
