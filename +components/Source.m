@@ -46,7 +46,7 @@ classdef Source
         emission_divergence = []          % full-angle divergence (radians). empty => use model/telescope fallback
         emission_beam_model = ""          % '' | 'airy' | 'truncated_gaussian' | 'flat_top'
         emission_truncation_ratio = []    % radius / waist (unitless), used for truncated_gaussian
-        emission_beam_waist = []          % beam waist in metres (used as alternative to truncation ratio)
+        emission_beam_waist = []          % 1/e^2 beam waist radius in metres (used as alternative to truncation ratio)
     end
 
     properties(Dependent)
