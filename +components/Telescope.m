@@ -215,7 +215,7 @@ classdef Telescope
                     % Analytical far-field divergence angle of a truncated Gaussian
                     % beam (Drège et al)
 
-                    % Determine waist (m) from options or telescope.truncation_ratio
+                    % Determine 1/e^2 intensity beam waist radius (m) from options or telescope.truncation_ratio
                     if ~isnan(options.BeamWaist) && options.BeamWaist > 0
                         waist = options.BeamWaist;
                     elseif ~isnan(options.TruncationRatio) && options.TruncationRatio > 0
@@ -230,7 +230,7 @@ classdef Telescope
                         error('Telescope wavelength is not set; cannot compute truncated gaussian divergence.');
                     end
 
-                    divergence = 2*((0.2428 * wavelength_m) / waist) * sqrt( ...            % need to add the far field divergence coefficient in
+                    divergence = 2*((0.2428 * wavelength_m) / waist) * sqrt( ...            % this is a FULL ANGLE divergence
                                 exp(1) / (1 - exp(-(radius / (1.0271 * waist))^2 )) ...
                                 -1);
 
