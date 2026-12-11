@@ -50,7 +50,7 @@ function [losses, extras] = linkLoss(kind, receiver, transmitter, options)
 
     %% Geometric loss
     if options.geometric
-        [res, spot_size, ~] = nodes.geometricLoss(kind, receiver, transmitter);
+        [res, spot_size, ~] = nodes.geometricLoss(kind, receiver, transmitter); % spot size is 1/e^2 beam diameter
         losses = nodes.LossResult('qkd', units.Loss(res, 'geometric'));
     end
 
