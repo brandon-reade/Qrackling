@@ -70,9 +70,11 @@ classdef Environment
             load(filename, 'spectral_radiance')
             load(filename, 'attenuation')
             load(filename, 'attenuation_unit')
+            load(filename, 'turbulence_model')
 
             Env = environment.Environment(headings, elevations, wavelengths, ...
-                spectral_radiance, attenuation, 'attenuation_unit', attenuation_unit);
+                spectral_radiance, attenuation, 'attenuation_unit', attenuation_unit, ...
+                'turbulence_model', turbulence_model);
         end
 
 
@@ -189,8 +191,14 @@ classdef Environment
 
             % specify turbulence model
             Env.turbulence_model = options.turbulence_model;
-            %and specify r0 therein
-            Env.turbulence_model.r0 = options.r0;
+
+            % Override r0 only if explicitly provided
+            if ~isempty(options.r0)
+                turbulence_model.r0 = options.r0;
+            end
+            
+            % Store turbulence model
+            Env.turbulence_model = turbulence_model;
         end
 
 
@@ -221,9 +229,11 @@ classdef Environment
             spectral_radiance = Env.spectral_radiance;
             attenuation = Env.attenuation;
             attenuation_unit = Env.attenuation_unit;
+            turbulence_model = Env.turbulence_model;
 
             save(filename, 'headings', 'elevations', 'wavelengths', ...
-                'spectral_radiance', 'attenuation', 'attenuation_unit');
+                'spectral_radiance', 'attenuation', 'attenuation_unit', ...
+                'turbulence_model');
         end
 
 
