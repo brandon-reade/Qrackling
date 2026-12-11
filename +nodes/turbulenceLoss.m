@@ -69,7 +69,7 @@ function [turbulence_loss, turbulent_beam_width, r0] = turbulenceLoss( ...
     elevation_flags = elevation > 0;
 
     %% Determine geometric spot size
-    geometric_spot_size = options.SpotSize;
+    geometric_spot_size = options.SpotSize;                                 % geometric spot size is 1/e^2 beam diameter fro QKD channels
 
     if isempty(geometric_spot_size)
         [~, geometric_spot_size] = nodes.geometricLoss( ...
@@ -88,6 +88,11 @@ function [turbulence_loss, turbulent_beam_width, r0] = turbulenceLoss( ...
         geometric_spot_size, ...
         'BottomHeight', bottom_height, ...
         'TopHeight', top_height);
+    %% Compute scintillation SMF coupling efficiency
+    if kind == "qkd"
+        scintillation_efficiency = exp(-0.5 * (turbulent_beam_width ./ geometric_spot_size).^2);
+        turbulent_beam_width = turbulent_beam_width .* scintillation_efficiency;
+    end
 
     %% Compute turbulence loss
     turbulence_loss = zeros(size(elevation_flags));
