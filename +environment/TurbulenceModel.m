@@ -10,9 +10,24 @@ classdef TurbulenceModel
     %
     % This can be generalized to any number of terms.
     %
-    % Reference:
-    % "Adaptive optics benefit for quantum key distribution uplink from
-    % ground to a satellite", doi: 10.1515/aot-2020-0017
+    % Original Reference for turbulence and beam spread (uplink):
+    % Adaptive optics benefit for quantum key distribution uplink from ground to a satellite 
+    % doi: 10.1515/aot-2020-0017
+    %
+    % Updated Cn^2 equation including OGS height: 
+    % Atmospheric modeling of free-space optical transmission: satellite downlinks and horizontal channels
+    % doi: 10.1007/s11082-025-08505-5
+    %
+    % Scintillation and various turbulence loss factors: 
+    % Intermodal quantum key distribution over an 18-km free-space channel
+    % doi: 10.1038/s41534-026-01358-0
+    % 
+    % - If we measure Zernike coefficient variances (as in ref. above), we can estimate r0
+    % that way which is verified to be accurate.
+    % - We could also use numerical simulations for the Zernike
+    % coefficients and find r0 that way.
+    %
+    % This model is essential for fibre coupling and AO efficiency calculations 
     %
     % Syntax:
     % hv = environment.TurbulenceModel('Preset', 'HV5-7')
@@ -38,9 +53,11 @@ classdef TurbulenceModel
         %
         % the fried parameter (length scale of turbulence at the receiver)
         % in m. By default, this is calculated, but can be set instead
-        r0 (1,:) {mustBeNonnegative} = []
+        r0 (1,:) {mustBeNonnegative} = []                                   % for uplink and downlink, this is always referenced to the OGS plane (in meteres)
 
         powers (1,:) {mustBeInteger, mustBeNonnegative} = [0, 0, 10]        % used for the coefficients in HV model (C has h^10 term)
+
+        high_altitude_wind_rms (1,1) {mustBeNonnegative, mustBeScalarOrEmpty} = []
     end
 
 
@@ -66,8 +83,10 @@ classdef TurbulenceModel
                 options.Preset {mustBeMember(options.Preset, ...
                     {'HV5-7','2HV5-7','HV10-10','HV15-12','none'})} = 'none'
                 options.r0 {mustBeNonnegative,mustBeScalarOrEmpty} = []
+                options.HighAltitudeWindRMS {mustBeNonnegative, mustBeScalarOrEmpty} = []
             end
 
+            hv.high_altitude_wind_rms = options.HighAltitudeWindRMS;
             hv.powers = [0, 0, 10];
 
             % No preset: must provide magnitudes and heights, or r0
@@ -93,6 +112,7 @@ classdef TurbulenceModel
             
                 case 'HV5-7'
                     hv.magnitudes = [17e-15, 27e-17, 3.59e-53];
+                    hv.heights = [100, 1500, 1000];
                     hv.powers = [0, 0, 10];
             
                 case '2HV5-7'
@@ -115,35 +135,70 @@ classdef TurbulenceModel
         end
 
 
-        function cn2_val = cn2(TurbulenceModel, h)
-            % cn2
-            %
+        function cn2_val = cn2(TurbulenceModel, h, options)
             % Compute the HV model Cn^2 value at altitude h.
-            %
-            % Syntax:
-            % cn2_val = cn2(TurbulenceModel, h)
-            %
-            % Inputs:
-            % h - nonnegative altitude(s) in m
-            %
-            % Outputs:
-            % cn2_val - same size as h
+            % Reference can be either with respect to sea level or altitude
+            % h, or the OGS specific reference plane can be used
+
 
             arguments
                 TurbulenceModel environment.TurbulenceModel
                 h {mustBeNonnegative}
+                options.GroundStationAltitude {mustBeNonnegative} = []
+                options.WindSpeedRMS {mustBeNonnegative} = []
             end
         
             cn2_val = zeros(size(h));
         
-            for i = 1:numel(TurbulenceModel.magnitudes)
-        
-                cn2_val = cn2_val + ...
-                    TurbulenceModel.magnitudes(i) .* ...
-                    h.^TurbulenceModel.powers(i) .* ...
-                    exp(-h ./ TurbulenceModel.heights(i));
-        
+            if isempty(options.GroundStationAltitude)
+
+                % Conventional HV model (10.1515/aot-2020-0017)
+                for i = 1:numel(TurbulenceModel.magnitudes)
+                    cn2_val = cn2_val + ...
+                        TurbulenceModel.magnitudes(i) .* ...
+                        h.^TurbulenceModel.powers(i) .* ...
+                        exp(-h ./ TurbulenceModel.heights(i));
+                end
+            else
+                % OGS HV model (https://doi.org/10.1007/s11082-025-08505-5)
+                % CHECK HOW "h" IS PASSED IN THIS!!!!
+                h_OGS = options.GroundStationAltitude;
+
+
+                C0 = TurbulenceModel.magnitudes(1);
+                B0 = TurbulenceModel.magnitudes(2);
+
+                % assign the wind speed
+                if ~isempty(options.WindSpeedRMS)
+                    vrms = options.WindSpeedRMS;
+                else
+                    vrms = TurbulenceModel.high_altitude_wind_rms;
+                end
+
+                if isempty(vrms)
+                    % set the magnitude directly if no wind speed given
+                    C = TurbulenceModel.magnitudes(3);
+                else
+                    % calculate C based on wind speed rms
+                    C = 8.148e-56 * vrms^2;                                     % This is used in https://doi.org/10.1007/s11082-025-08505-5 for their HV model
+                                                                                % This is the general coefficient for the high-altitude wind parameter HV term, NOT wind speed measured at OGS   
+                end
+                hA = TurbulenceModel.heights(1);
+                hB = TurbulenceModel.heights(2);
+                hC = TurbulenceModel.heights(3);
+
+                % Ground-layer (OGS altitude adjusted)
+                ground_term = C0 .* exp(-h_OGS ./ 700) .* exp((h_OGS - h) ./ hA);
+            
+                % Tropospheric contribution
+                troposhere_term = B0 .* exp(-h ./ hB);
+            
+                % Tropopause contribution
+                tropopause_term = C .* h.^10 .* exp(-h ./ hC);
+            
+                cn2_val = ground_term + troposhere_term + tropopause_term;
             end
+
         
         end
 
@@ -178,33 +233,7 @@ classdef TurbulenceModel
                 elevation {mustBeNonnegative}
                 options.BottomHeight {mustBeNumeric} = 0
                 options.TopHeight {mustBeNumeric} = 500E3
-            end
-
-            % Expand scalar height limits to match elevation array
-            if isscalar(options.BottomHeight)
-                options.BottomHeight = ...
-                    ones(size(elevation)) * options.BottomHeight;
-            end
-            if isscalar(options.TopHeight)
-                options.TopHeight = ...
-                    ones(size(elevation)) * options.TopHeight;
-            end
-
-            % Define integrand based on link direction
-            switch link_direction
-                case nodes.LinkDirection.Uplink
-                    integrand = @(h, top, bottom) cn2(TurbulenceModel, h) .* ...
-                        ((1 - (h - bottom) ./ (top - bottom)) .^ (5/3));
-
-                case nodes.LinkDirection.Downlink
-                    integrand = @(h, top, bottom) cn2(TurbulenceModel, h) .* ...            %  (same as uplink) as the r0 value is still evaluated at the same point (by the OGS)
-                        ((1 - (h - bottom) ./ (top - bottom)) .^ (5/3));
-
-                case nodes.LinkDirection.Intersatellite
-                    integrand = @(h, top, bottom) zeros(size(h));
-
-                case nodes.LinkDirection.Terrestrial
-                    error('Terrestrial links not implemented yet')
+                options.AtmosphereTopHeight {mustBeNumeric} = 30e3          % captures 99.9% of turbulence impact up to 30km
             end
 
             % Perform integration for each elevation element
@@ -212,8 +241,71 @@ classdef TurbulenceModel
             for i = 1:numel(definite_integral)
                 bottom = options.BottomHeight(i);
                 top = options.TopHeight(i);
-                definite_integral(i) = ...
-                    integral(@(x) integrand(x, top, bottom), bottom, top);
+                integration_top = min(top, options.AtmosphereTopHeight(i));    % set the limit for the integral
+                
+                if top <= bottom
+                    error('TopHeight must be greater than BottomHeight');
+                end
+
+                if integration_top <= bottom
+                    definite_integral(i) = 0;
+                    continue
+                end
+
+                % Define integrand based on link direction
+                switch link_direction
+                    case nodes.LinkDirection.Uplink
+                        weight = @(h) ((1 - (h - bottom) ./ (top - bottom)) .^ (5/3));    % THIS IS EFFECTIVE UPLINK PARAMETER AS PER Pugh et al. ref.
+    
+                    case nodes.LinkDirection.Downlink
+                        weight = @(h)((1 - (h - bottom) ./ (top - bottom)) .^ (5/3));     %  reference always accounts for turbulence with respect to OGS as the bottom plane so use the same geometry as uplink 
+                                                                                          %  THIS IS FOR RECEIVER PLANE r0 AT OGS
+    
+                    case nodes.LinkDirection.Intersatellite
+                        weight = @(h, top, bottom) zeros(size(h));
+    
+                    case nodes.LinkDirection.Terrestrial
+                        error('Terrestrial links not implemented yet')
+                end
+
+                % Complete integrand
+                integrand = @(h) cn2(TurbulenceModel, h, 'GroundStationAltitude', bottom) .* weight(h);
+
+                % Integrate
+                definite_integral(i) = integral( ...
+                    integrand, bottom, integration_top, ...
+                    'RelTol', 1e-8, ...
+                    'AbsTol', 1e-20);                                       % tolerance much smaller than MATLAB default
+
+                %{ 
+                THIS IS FOR SEGMENTED ATMOSPHERE INTEGRATION
+
+                hA = TurbulenceModel.heights(1);
+                hB = TurbulenceModel.heights(2);
+                hC = TurbulenceModel.heights(3);
+                
+                breaks = [ ...
+                    bottom, ...
+                    bottom + 5*hA, ...
+                    bottom + 10*hA, ...
+                    5*hB, ...
+                    10*hC, ...
+                    20*hC, ...
+                    integration_top];
+                
+                breaks = unique(sort(breaks( ...
+                    breaks >= bottom & breaks <= integration_top)));
+                
+                for j = 1:numel(breaks)-1
+                
+                    definite_integral(i) = definite_integral(i) + ...
+                        integral(integrand, breaks(j), breaks(j+1), ...
+                            'RelTol', 1e-8, ...
+                            'AbsTol', 1e-20);
+                
+                end
+                %}
+            
             end
 
             % Compute constants
@@ -254,10 +346,11 @@ classdef TurbulenceModel
                 % Must have consistent dimensions
                 elevation {mustBeNonnegative}
                 length {mustBeNonnegative}
-                geometric_beam_width {mustBePositive}
+                geometric_beam_width {mustBePositive}                       % geometric beam width is 1/e^2 beam diameter for QKD channel
 
                 options.BottomHeight {mustBeNumeric} = 0
                 options.TopHeight {mustBeNumeric} = 500E3
+                options.AtmosphereTopHeight {mustBeNumeric} = 30e3          % captures 99.9% of turbulence impact up to 30km
             end
 
             % Verify dimension consistency
@@ -272,7 +365,8 @@ classdef TurbulenceModel
                     wavelength, ...
                     elevation, ...
                     'BottomHeight', options.BottomHeight, ...
-                    'TopHeight', options.TopHeight);
+                    'TopHeight', options.TopHeight, ...
+                    'AtmosphereTopHeight', options.AtmosphereTopHeight);
             elseif isscalar(TurbulenceModel.r0)
                 r0_val = TurbulenceModel.r0 * ones(size(length));
             else
@@ -285,13 +379,141 @@ classdef TurbulenceModel
 
             %% Then, compute turbulent expansion distance
             k = 2 * pi / (wavelength * 1E-9);   % Wave number [1/m]
-            turbulent_beam_expansion = sqrt( ...
-                2 * 4.2 * length ./ (k * r0_val));
+            switch link_direction
+                case nodes.LinkDirection.Uplink
+                    % Uplink long-term turbulence spreading
+                    turbulent_beam_expansion = ...
+                        sqrt(2) * 4.2 * length ./ (k * r0_val);
+           
+                case nodes.LinkDirection.Downlink
+                    % Placeholder until a downlink specific model is
+                    % implemented
+                    %
+                    % It is generally safe to neglect turbulence induced
+                    % downlink beam expansion (https://doi.org/10.1007/s11082-025-08505-5)
+            
+                    turbulent_beam_expansion = zeros(size(length));
+            end
 
             %% Finally, calculate expanded beam width
-            expanded_beam = sqrt( ...
-                geometric_beam_width.^2 + ...
+            geometric_beam_radius = geometric_beam_width / 2;
+            expanded_beam = 2* sqrt( ...
+                geometric_beam_radius.^2 + ...
                 turbulent_beam_expansion.^2);
+        end
+
+        function [scint_efficiency, log_var, scint_index, beta0] = compute_scintillation(...
+                TurbulenceModel, wavelength, elevation, receiver_diameter, ...
+                link_length, options)
+            % Computes aperture-averaged scintillation and its
+            % contribution to SMF coupling efficiency.
+            %
+            % Reference:
+            % Intermodal quantum key distribution over an 18-km free-space channel
+            % doi: 10.1038/s41534-026-01358-0
+            %
+            % Log var is the log-amplitude variance for a spherical wave
+            % scintillation index is aperture averaged
+            % beta0 is spherical wave Kolgomorov turbulence Rytov variance
+            %
+            % The aperture averaging is taken from the paper's homogenous
+            % horizontal channel as an approximation. Alternative approach, 
+            % clarification against phase screen model (and r0 clarification 
+            % against Shack-Hartmann sensor) should be investigated.
+
+            arguments
+                TurbulenceModel (1, 1) environment.TurbulenceModel
+                wavelength (1, 1) {mustBeNonnegative}                       % nm
+                elevation {mustBeNonnegative}
+                receiver_diameter (1,1) double {mustBePositive}             % m
+                link_length double {mustBePositive}                         % slant range (m)
+
+                options.BottomHeight {mustBeNumeric} = 0
+                options.TopHeight {mustBeNumeric} = 500E3
+                options.AtmosphereTopHeight {mustBeNumeric} = 30e3          % captures 99.9% of turbulence impact up to 30km
+            end
+
+
+            % Expand scalar height parameters
+            if isscalar(options.BottomHeight)
+                options.BottomHeight = ...
+                    ones(size(elevation))*options.BottomHeight;
+            end
+            if isscalar(options.TopHeight)
+                options.TopHeight = ...
+                    ones(size(elevation))*options.TopHeight;
+            end
+            if isscalar(options.AtmosphereTopHeight)
+                options.AtmosphereTopHeight = ...
+                    ones(size(elevation))*options.AtmosphereTopHeight;
+            end
+
+            k = 2 * pi / (wavelength * 1E-9);                               % Wave number [1/m]
+
+            % Initialise outputs
+            scint_efficiency = ones(size(elevation));
+            log_var = ones(size(elevation));
+            scint_index = zeros(size(elevation));  
+            beta0 = zeros(size(elevation));
+
+            % Calculate scintillation for each time sample
+            for i=1:numel(elevation)
+                bottom = options.BottomHeight(i);
+                top = options.TopHeight(i);
+                integration_top = min(top, options.AtmosphereTopHeight(i));
+
+                if top <= bottom
+                    error('Top of atmosphere must exceed bottom');
+                end
+                if integration_top <= bottom
+                    continue
+                end
+
+                % Calculate spherical-wave Rytov variance
+                u = @(h) (h-bottom) ./ (top-bottom);                        % normalised altitude
+                integrand = @(h) cn2(TurbulenceMode,h,...
+                    'GroundStationAltitude',bottom) .* ...
+                    (h-bottom).^(5/6) .* (1-u(h)) .^(5/6);
+
+                hA = TurbulenceModel.heights(1);                            % Integration segmentation into regions of atmosphere (break points)
+                hB = TurbulenceModel.heights(2);
+                hC = TurbulenceModel.heights(3);
+        
+                breaks = unique(sort([ ...
+                    bottom, ...
+                    bottom+5*hA, ...
+                    bottom+10*hA, ...
+                    5*hB, ...
+                    10*hC, ...
+                    20*hC, ...
+                    integration_top]));
+        
+                breaks = breaks(breaks >= bottom & breaks <= integration_top);
+                integral_value = 0;
+        
+                for j = 1:numel(breaks)-1
+                    integral_value = integral_value + ...
+                        integral(integrand,breaks(j),breaks(j+1), ...
+                            'RelTol',1e-8, ...
+                            'AbsTol',1e-20);
+                end
+        
+                beta0(i) = 2.25 * k^(7/6) * ...
+                    secd(90-elevation(i))^(11/6) * ...
+                    integral_value;
+                
+                % Aperture averaging
+                d = sqrt((k * receiver_diameter^2) / (4 * link_length));
+                T1 = (0.49*beta0(i)^2)  /  (1 + 0.18*d^2 + 0.56*beta0(i)^(12/5))^(7/6);
+                T2 = (0.51*beta0(i)^2)  /  (1 + 0.90*d^2 + 0.69*beta0(i)^(12/5))^(5/6);
+    
+                % Calculate aperture-averaged scintillation index
+                scint_index(i) = exp(T1+T2)-1;
+
+                % Calculate log amplitude variance for a spherical wave
+                log_var(i) = 1/4 * log(scint_index(i) + 1);
+                scint_efficiency(i) = exp(-log_var);
+            end
         end
     
         
