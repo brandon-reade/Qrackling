@@ -58,10 +58,12 @@ function [loss, spot_size, link_length] = geometricLoss(kind, receiver, transmit
                 tx_div = transmitter.telescope.fov;
             end
 
-            spot_size = (ones(size(link_length)) * transmitter.telescope.diameter ...
+            spot_size = (ones(size(link_length)) * transmitter.telescope.diameter ...   % this is a 1/e^2 intesnity spot size diameter
                 + link_length * tx_div);
 
-            loss = (1/2) * (receiver.telescope.diameter ./ spot_size) .^ 2;
+            half_waist = spot_size / 2;
+
+            loss = (1/2) * (receiver.telescope.diameter ./ half_waist) .^ 2;
             loss = min(loss, 1);  % Ensure loss does not exceed 1
     end
 
