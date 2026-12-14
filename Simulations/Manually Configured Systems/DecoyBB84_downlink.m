@@ -430,9 +430,11 @@ function SimGS = createGroundStation(Detector, RxDiameter, Wavelength, FOV, Jitt
     RxTelescope = components.Telescope(RxDiameter, 'FOV', FOV,...          % receiver telescope
         'pointing_jitter', Jitter, ...
         'Wavelength', Wavelength);
-    SimGS = nodes.GroundStation(RxTelescope, 'Detector', Detector,...      % ground station
-        'LLA', LLA, 'Name', Name);
-    SimGS.environment = Env;                                                % environment
+    SimGS = nodes.GroundStation(RxTelescope, ...
+        'Detector', Detector,...      % ground station
+        'LLA', LLA,...
+        'Name', Name, ...
+        'Environment', Env);                                                % environment
 end
 
 %% Other helpers
