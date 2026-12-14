@@ -45,7 +45,6 @@ classdef Environment
     %% Static Methods
 
     methods (Static)
-
         function Env = load(filename)
             % Load
             %
@@ -64,16 +63,48 @@ classdef Environment
                 filename
             end
 
-            load(filename, 'headings')
-            load(filename, 'elevations')
-            load(filename, 'wavelengths')
-            load(filename, 'spectral_radiance')
-            load(filename, 'attenuation')
-            load(filename, 'attenuation_unit')
-            load(filename, 'turbulence_model')
+            % Load all variables into a structure
+            data = builtin('load', filename);
+        
+            % Required environment data
+            headings = data.headings;
+            elevations = data.elevations;
+            wavelengths = data.wavelengths;
+            spectral_radiance = data.spectral_radiance;
+            attenuation = data.attenuation;
+            if isfield(data, 'attenuation_unit')
+                attenuation_unit = data.attenuation_unit;
+            else
+                attenuation_unit = "probability";
+            end
+                    
+
+            % Allow environments with no turbulence model saved
+            % They will automatically be given the HV5-7 model
+            if isfield(data, 'turbulence_model') && ...
+                    isa(data.turbulence_model, 'environment.TurbulenceModel')
+        
+                turbulence_model = data.turbulence_model;
+        
+            else
+                warning('Environment:MissingTurbulenceModel', ...
+                    ['No valid turbulence model found in %s. ', ...
+                     'Using default HV5-7.'], filename);
+        
+                turbulence_model = environment.TurbulenceModel( ...
+                    'Preset', 'HV5-7');
+            end
 
             Env = environment.Environment(headings, elevations, wavelengths, ...
-                spectral_radiance, attenuation, 'attenuation_unit', attenuation_unit, ...
+                spectral_radiance, attenuation, ...
+                'attenuation_unit', attenuation_unit, ...
+                'turbulence_model', turbulence_model);
+
+            % Construct Environment
+            Env = environment.Environment( ...
+                headings, elevations, wavelengths, ...
+                spectral_radiance, attenuation, ...
+                'attenuation_unit', attenuation_unit, ...
                 'turbulence_model', turbulence_model);
         end
 
@@ -190,7 +221,7 @@ classdef Environment
             mustHaveCompatibleData(Env);
 
             % specify turbulence model
-            Env.turbulence_model = options.turbulence_model;
+            turbulence_model = options.turbulence_model;
 
             % Override r0 only if explicitly provided
             if ~isempty(options.r0)
