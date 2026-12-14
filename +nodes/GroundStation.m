@@ -16,8 +16,7 @@ classdef GroundStation < nodes.LocatedObject & nodes.QKDReceiver & ...
         beacon = []
 
         % environment - describes atmospheric loss and background light
-        environment (1,1) environment.Environment = ...
-            environment.Environment.load("Examples\Data\atmospheric transmittance\Dark Environment 50km.mat")
+        environment = []                                                   % Dark Environment 50km.mat loaded with HV5-7 turbulence model if not specified
 
         % elevation_limit - minimum elevation to establish a link (degrees)
         elevation_limit {mustBeScalarOrEmpty} = 30
@@ -60,7 +59,7 @@ classdef GroundStation < nodes.LocatedObject & nodes.QKDReceiver & ...
                 options.altitude (1,1) double = 0
                 options.LLA = nan
                 options.Name = 'Unnamed OGS'
-                options.Environment = environment.Environment.load("Examples\Data\atmospheric transmittance\Dark Environment 50km.mat")
+                options.Environment = []
             end
 
             if nargin == 0
@@ -99,6 +98,21 @@ classdef GroundStation < nodes.LocatedObject & nodes.QKDReceiver & ...
 
             ground_station.camera = options.Camera;
             ground_station.beacon = options.Beacon;
+
+            % Initialise environment
+            if isempty(options.Environment)
+                Env = environment.Environment.load( ...
+                    "Examples\Data\atmospheric transmittance\Dark Environment 50km.mat");
+            else
+                Env = options.Environment;
+            end
+            
+            % Validate environment
+            if ~isa(Env, 'environment.Environment')
+                error('GroundStation:InvalidEnvironment', ...
+                    'Environment must be an instance of environment.Environment.');
+            end
+            ground_station.environment = Env;
 
             if isnan(options.LLA)
                 LLA = [options.latitude, options.longitude, options.altitude];
