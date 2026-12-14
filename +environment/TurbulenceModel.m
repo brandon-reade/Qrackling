@@ -57,7 +57,7 @@ classdef TurbulenceModel
 
         powers (1,:) {mustBeInteger, mustBeNonnegative} = [0, 0, 10]        % used for the coefficients in HV model (C has h^10 term)
 
-        high_altitude_wind_rms (1,1) {mustBeNonnegative, mustBeScalarOrEmpty} = []
+        high_altitude_wind_rms {mustBeNonnegative, mustBeScalarOrEmpty} = []
     end
 
 
@@ -234,6 +234,20 @@ classdef TurbulenceModel
                 options.BottomHeight {mustBeNumeric} = 0
                 options.TopHeight {mustBeNumeric} = 500E3
                 options.AtmosphereTopHeight {mustBeNumeric} = 30e3          % captures 99.9% of turbulence impact up to 30km
+            end
+
+            % Expand scalar height parameters
+            if isscalar(options.BottomHeight)
+                options.BottomHeight = ...
+                    ones(size(elevation))*options.BottomHeight;
+            end
+            if isscalar(options.TopHeight)
+                options.TopHeight = ...
+                    ones(size(elevation))*options.TopHeight;
+            end
+            if isscalar(options.AtmosphereTopHeight)
+                options.AtmosphereTopHeight = ...
+                    ones(size(elevation))*options.AtmosphereTopHeight;
             end
 
             % Perform integration for each elevation element
@@ -452,7 +466,7 @@ classdef TurbulenceModel
 
             % Initialise outputs
             scint_efficiency = ones(size(elevation));
-            log_var = ones(size(elevation));
+            log_var = zeros(size(elevation));
             scint_index = zeros(size(elevation));  
             beta0 = zeros(size(elevation));
 
@@ -471,7 +485,7 @@ classdef TurbulenceModel
 
                 % Calculate spherical-wave Rytov variance
                 u = @(h) (h-bottom) ./ (top-bottom);                        % normalised altitude
-                integrand = @(h) cn2(TurbulenceMode,h,...
+                integrand = @(h) cn2(TurbulenceModel,h,...
                     'GroundStationAltitude',bottom) .* ...
                     (h-bottom).^(5/6) .* (1-u(h)) .^(5/6);
 
@@ -503,16 +517,16 @@ classdef TurbulenceModel
                     integral_value;
                 
                 % Aperture averaging
-                d = sqrt((k * receiver_diameter^2) / (4 * link_length));
-                T1 = (0.49*beta0(i)^2)  /  (1 + 0.18*d^2 + 0.56*beta0(i)^(12/5))^(7/6);
-                T2 = (0.51*beta0(i)^2)  /  (1 + 0.90*d^2 + 0.69*beta0(i)^(12/5))^(5/6);
+                d = sqrt((k .* receiver_diameter^2) ./ (4 .* link_length));
+                T1 = (0.49.*beta0(i)^2)  ./  (1 + 0.18.*d(i)^2 + 0.56.*beta0(i).^(12/5)).^(7/6);
+                T2 = (0.51.*beta0(i).^2)  ./  (1 + 0.90.*d(i).^2 + 0.69*beta0(i).^(12/5)).^(5/6);
     
                 % Calculate aperture-averaged scintillation index
                 scint_index(i) = exp(T1+T2)-1;
 
                 % Calculate log amplitude variance for a spherical wave
-                log_var(i) = 1/4 * log(scint_index(i) + 1);
-                scint_efficiency(i) = exp(-log_var);
+                log_var(i) = 0.25 .* log(scint_index(i) + 1);
+                scint_efficiency(i) = exp(-log_var(i));
             end
         end
     
