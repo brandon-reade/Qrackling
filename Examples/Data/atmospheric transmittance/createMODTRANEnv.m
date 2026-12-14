@@ -1,5 +1,5 @@
 % Author: Brandon Reade
-% Date: 06/01/2026 (updated)
+% Date: 14/12/2026 (updated to include turbulence model default)
 function envPath = createMODTRANEnv(modtran_dir, atmosphere_tag)
 % Build and save an environment .mat from a folder of MODTRAN CSVs
 % envPath = createMODTRANEnv(modtran_dir, atmosphere_tag)
@@ -242,8 +242,11 @@ else
     outEnvName = ['Dark Environment ', folderName];
 end
 
+% Select a default turbulence model
+turbulence_model = environment.TurbulenceModel('Preset', 'HV5-7');
+
 % Build Environment object: (Headings, Elevation, Wavelength, SpectralRadiance, Transmittance, ...)
-Env = environment.Environment(Headings, Elevation, Wavelength, SR, Trep, "attenuation_unit", "probability");
+Env = environment.Environment(Headings, Elevation, Wavelength, SR, Trep, "attenuation_unit", "probability", "turbulence_model", turbulence_model);
 
 % Save env in modtran_dir
 origDir = pwd;
