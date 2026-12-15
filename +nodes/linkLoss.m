@@ -63,13 +63,15 @@ function [losses, extras] = linkLoss(kind, receiver, transmitter, options)
                 direction = nodes.LinkDirection.Uplink;
         end
 
-        [res, beam_width, r0] = nodes.turbulenceLoss(kind, ...
-            receiver, transmitter, direction, "SpotSize", spot_size);
+        [res, beam_width, r0, turbulence_diagnostics] = ...
+            nodes.turbulenceLoss(kind, receiver, transmitter, ...
+            direction, "SpotSize", spot_size);
 
         losses = losses.addLoss(units.Loss(res, 'turbulence'));
     else
         beam_width = spot_size;
         r0 = 0;
+        turbulence_diagnostics = struct();
     end
 
     %% Acquisition, pointing, and tracking loss
@@ -151,6 +153,7 @@ function [losses, extras] = linkLoss(kind, receiver, transmitter, options)
     extras.turbulent_beam_width = beam_width;
     extras.r0 = r0;
     extras.total_loss = losses.totalLoss;
+    extras.turbulence = turbulence_diagnostics;
 end
 
 function eta = localTimeGateOverlapEfficiency(receiver, transmitter)
