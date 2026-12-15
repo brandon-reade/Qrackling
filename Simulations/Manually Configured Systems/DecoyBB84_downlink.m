@@ -47,8 +47,8 @@ addpath(fullfile(repo_root));
 %% 1. Choose parameters
 % plotting options
 plot_each_pass              = false;
-plot_compare                = false;
-plot_loss_comparison        = true;
+plot_compare                = true;
+plot_loss_comparison        = false;
 plot_link_loss_comparison   = false;
 plot_background_counts      = false;
 plot_orbit_summary          = false;
@@ -58,6 +58,7 @@ plot_trans_rad              = false;
 plot_2D_spectral_map        = false;
 plot_3D_spectral_map        = false;
 plot_spectral_comparison    = false;
+plot_turbulence             = true;
 LOS_at_time                 = false;
 tx_debug                    = false;
 export_results              = false;
@@ -90,9 +91,11 @@ end
 OrbitDataFileLocation='500kmSSOrbitLLAT.txt';                              
 Receiver_Telescope_Diameter = 0.7;
 Receiver_Jitter             = 1E-6;
+Optical_Efficiency          = (1-0.3^2)*10^(-1.1/10);
+Eyepiece_Focal_Length       = 0.076;
 Rep_Rate                    = 1E9;
-%Time_Gate_Width             = 100E-12;                                     % times in s (@1GHz: ~200ps best for 1550, ~35 best for 2140)
-Spectral_Filter_Width       = 0.16;                                            % spectral width in nm. 0.16nm used for Daytime Micius, 1nm-3 or up to 10nm is typical.
+Time_Gate_Width            = 100E-12;                                     % times in s (@1GHz: ~200ps best for 1550, ~35 best for 2140)
+Spectral_Filter_Width       = 1;                                            % spectral width in nm. 0.16nm used for Daytime Micius, 1nm-3 or up to 10nm is typical.
 
 % decoy state parameters
 % as per: https://opg.optica.org/oe/fulltext.cfm?uri=oe-32-15-26776
@@ -109,9 +112,7 @@ QKDsystems = struct( ...
                         'mod_SingleQuantum_specs_3um'}, ... %mod_SNSPD_NbTiN_2um
     'txDiam', {Transmitter_Telescope_Diameter, Transmitter_Telescope_Diameter, Transmitter_Telescope_Diameter, Transmitter_Telescope_Diameter},...     % transmitter telescope diameter (0.08m for SPOQC)
     'rxDiam', {0.7, 0.7, 0.7, 0.7},...                                         % receiever telescope diameter (0.7m for HOGS)
-    'rxFOV', {37E-6, 37E-6, 37E-6, 37E-6},...                                         % acceptance angle "FOV" (not diffraction limit or geometric FOV) - this is 37u for HOGS. We can use diffraction limit by setting this arbitrarily small
-    'TimeGateWidth', {100E-12, 100E-12, 100E-12, 100E-12}...
-                        );
+    'rxFOV', {37E-6, 37E-6, 37E-6, 37E-6});                                    % acceptance angle "FOV" (not diffraction limit or geometric FOV) - this is 37u for HOGS. We can use diffraction limit by setting this arbitrarily small
 
 % Preallocate results and objects
 nQKDSystems = numel(QKDsystems);
@@ -131,10 +132,11 @@ for i = 1:nQKDSystems
     
     % Create detector
     Det{i} = createPresetDetector(QKDsystems(i).Wavelength, Rep_Rate,...
-        QKDsystems(i).TimeGateWidth, Spectral_Filter_Width, QKDsystems(i).DetectorPreset);
+        Time_Gate_Width, Spectral_Filter_Width, QKDsystems(i).DetectorPreset);
     
     % Create ground station
     GS{i} = createGroundStation(Det{i}, QKDsystems(i).rxDiam,...
+        Optical_Efficiency, Eyepiece_Focal_Length, ...
         QKDsystems(i).Wavelength, QKDsystems(i).rxFOV, Receiver_Jitter, ...
         Env, [55.909723,-3.319995,10], 'Heriot-Watt');
 
@@ -313,6 +315,36 @@ if plot_doppler_shift
     end
 end
 
+%% Plot turbulence diagnostics
+if plot_turbulence
+    plots.compare.TurbulenceDiagnostics(Results, ...
+        'Wavelengths', [QKDsystems.Wavelength], ...
+        'MaskMode', "active");
+
+    % compare sotred scintillation contr. with stored turb. loss
+    for i = 1:nQKDSystems
+        res = Results{i};
+        d = res.turbulence_diagnostics;
+    
+        loss_cell = res.loss.get('turbulence');
+        turbulence_db = loss_cell{1}.dB();
+        turbulence_db = turbulence_db(:);
+    
+        scint_db = -10 * log10(d.scintillation_efficiency(:));
+        mask = res.sifted_key_rate(:) > 0 & ...
+               isfinite(turbulence_db) & isfinite(scint_db);
+    
+        if any(mask)
+            fprintf('%d nm: max difference = %.3g dB\n', ...
+                QKDsystems(i).Wavelength, ...
+                max(abs(turbulence_db(mask) - scint_db(mask))));
+        else
+            warning('%d nm: no finite active samples to compare.', ...
+                QKDsystems(i).Wavelength);
+        end
+    end
+end
+
 %% Export results
 if export_results        
     out_dir = fullfile(repo_root, "Simulations", "Outputs");
@@ -356,15 +388,14 @@ function Env = buildEnvironment(env_dir)
     end
 
     % optionally set a turbulence model
-    Env.turbulence_model = environment.TurbulenceModel('Preset','HV10-10');   % or 'HV5-7': sea level, '2HV5-7': bad day at sea level,  'HV10-10': typical astronomical , 'HV15-12' excellent site
-    r0 = Env.turbulence_model.r0;
-    fprintf("Fried Parameter: %.3g",r0)
-    
-    %{
-    Env.turbulence_model = environment.Turbulence_Model( ...
+    %Env.turbulence_model = environment.TurbulenceModel('Preset','HV10-10');   % or 'HV5-7': sea level, '2HV5-7': bad day at sea level,  'HV10-10': typical astronomical , 'HV15-12' excellent site
+
+    %%{
+    Env.turbulence_model = environment.TurbulenceModel( ...
     'Preset','none', ...
     'Magnitudes',[17e-15, 27e-17, 3.59e-53], ...
-    'Heights',   [100,   1500,   1000]);
+    'Heights',   [100,   1500,   1000], ...
+    'HighAltitudeWindRMS', 23);
     %}
 end
 
@@ -426,10 +457,13 @@ function Detector = createPresetDetector(Wavelength, RepetitionRate, TimeGateWid
 end
 
 % Ground Station
-function SimGS = createGroundStation(Detector, RxDiameter, Wavelength, FOV, Jitter, Env, LLA, Name)
+function SimGS = createGroundStation(Detector, RxDiameter, Optical_Efficiency, Eyepiece_Focal_Length, Wavelength, FOV, Jitter, Env, LLA, Name)
+
     RxTelescope = components.Telescope(RxDiameter, 'FOV', FOV,...          % receiver telescope
         'pointing_jitter', Jitter, ...
-        'Wavelength', Wavelength);
+        'Optical_Efficiency', Optical_Efficiency, ...  
+        'Wavelength', Wavelength, ...
+        'Eyepiece_Focal_Length',Eyepiece_Focal_Length);
     SimGS = nodes.GroundStation(RxTelescope, ...
         'Detector', Detector,...      % ground station
         'LLA', LLA,...
