@@ -165,8 +165,8 @@ classdef TurbulenceModel
                 h_OGS = options.GroundStationAltitude;
 
 
-                C0 = TurbulenceModel.magnitudes(1);
-                B0 = TurbulenceModel.magnitudes(2);
+                C0 = TurbulenceModel.magnitudes(1);                         % Ground-layer magnitude, reference value of Cn2 at sea level (https://doi.org/10.1007/s11082-025-08505-5)
+                B0 = TurbulenceModel.magnitudes(2);                         % Troposphere magnitude
 
                 % assign the wind speed
                 if ~isempty(options.WindSpeedRMS)
@@ -175,6 +175,7 @@ classdef TurbulenceModel
                     vrms = TurbulenceModel.high_altitude_wind_rms;
                 end
 
+                % Tropopause magnitude
                 if isempty(vrms)
                     % set the magnitude directly if no wind speed given
                     C = TurbulenceModel.magnitudes(3);
