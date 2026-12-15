@@ -39,6 +39,7 @@ function results = qkdPassSimulation(receivers, transmitters, qkd_protocol)
     elevation_flags = false(n_tx, n_rx, 0);
     link_directions = repmat(nodes.LinkDirection.Downlink, [n_tx, n_rx]);
     elevation_limits = zeros(1, n_rx);
+    turbulence_diagnostics = cell(n_tx, n_rx);
 
     % Loop over transmitter-receiver pairs
     for rx_idx = 1:n_rx
@@ -73,8 +74,9 @@ function results = qkdPassSimulation(receivers, transmitters, qkd_protocol)
 
             n_steps = numel(t);
 
-            % Compute loss and noise
-            [loss, noise] = lossAndNoiseForChannel(tx, rx, qkd_protocol);
+            % Compute loss, noise, and other diagnostics
+            [loss, noise, extras] = lossAndNoiseForChannel(tx, rx, qkd_protocol);
+            turbulence_diagnostics{tx_idx, rx_idx} = extras.turbulence;
 
             % Store results
             loss_results(tx_idx, rx_idx) = loss;
@@ -127,11 +129,14 @@ function results = qkdPassSimulation(receivers, transmitters, qkd_protocol)
                 sifted_key_rate, ...
                 secret_key_rate, ...
                 qber);
+            results(tx_idx, rx_idx).turbulence_diagnostics = ...
+                turbulence_diagnostics{tx_idx, rx_idx};
         end
     end
 end
 
-function [loss_results, noise] = lossAndNoiseForChannel(transmitter, receiver, qkd_protocol)
+function [loss_results, noise, extras] = ...
+        lossAndNoiseForChannel(transmitter, receiver, qkd_protocol)
 % lossAndNoiseForChannel
 %
 % Computes loss and noise for a given transmitter-receiver pair.
@@ -177,7 +182,7 @@ function [loss_results, noise] = lossAndNoiseForChannel(transmitter, receiver, q
     dark_counts = ones(size(hdg)) * receiver.detector.dark_count_rate * qkd_protocol.num_detectors;
 
     % Compute losses
-    [loss_results, ~] = nodes.linkLoss("qkd", ...
+    [loss_results, extras] = nodes.linkLoss("qkd", ...
         receiver, transmitter);
     %here, if we wanted, we could specify which losses to simulate
 

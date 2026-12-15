@@ -22,6 +22,9 @@ classdef PassSimulationResult < nodes.QKDSimulationResult
 
         % elevation_mask - logical mask for elevation filtering
         elevation_mask logical = false(1, 0)
+
+        % Full-timeline turbulence diagnostics; NaN outside line of sight.
+        turbulence_diagnostics struct = struct()
     end
 
 
