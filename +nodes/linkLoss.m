@@ -130,6 +130,18 @@ function [losses, extras] = linkLoss(kind, receiver, transmitter, options)
             gate_efficiency = localTimeGateOverlapEfficiency(receiver, transmitter);
             losses = losses.addLoss(units.Loss(gate_efficiency, 'time gate overlap'));
         end
+
+        %% SMF mode matching
+        if receiver.qkd_smf_coupled
+            if ~isempty(receiver.qkd_smf_mode_matching_efficiency)
+                smf_efficiency = receiver.qkd_smf_mode_matching_efficiency;
+            else
+                smf_efficiency = nodes.modeMismatchLoss(receiver);
+            end
+
+           losses = losses.addLoss(units.Loss(smf_efficiency, 'smf mode matching'));
+        end
+
     end
 
     %% these losses are for beacon links only
