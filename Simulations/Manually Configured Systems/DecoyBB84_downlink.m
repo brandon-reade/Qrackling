@@ -7,15 +7,15 @@
 repo_root = utilities.addUserPath('~\Documents\GitHub\Qrackling');         
 
 % dawn
-modtran_dir1 = fullfile(repo_root,...
+modtran_dir = fullfile(repo_root,...
     '+modtran\Data\HOGS\HOGS_sun_Jun21_0345UTC_vis5km');  % dawn summer 4am (vis 5km)
 modtran_dir1 = fullfile(repo_root,...
-    '+modtran\Data\HOGS\HOGS_sun_Jun21_0345UTC_vis23km');  % dawn summer 4am (vis 23km)
+    '+modtran\Data\HOGS\HOGS_sun_Jun21_0345UTC_vis23km');  % dawn summer 4am (vis 23km) - NEEDS FIXING, MISSING CSVs!!!
 
 % daytime
 modtran_dir1 = fullfile(repo_root,...
     '+modtran\Data\HOGS\HOGS_sun_Jun21_1430UTC_vis5km');
-modtran_dir = fullfile(repo_root,...
+modtran_dir1 = fullfile(repo_root,...
     '+modtran\Data\HOGS\HOGS_sun_Jun21_1430UTC_vis23km');
 
 % old
@@ -48,7 +48,7 @@ addpath(fullfile(repo_root));
 % plotting options
 plot_each_pass              = false;
 plot_compare                = true;
-plot_loss_comparison        = false;
+plot_loss_comparison        = true;
 plot_link_loss_comparison   = false;
 plot_background_counts      = false;
 plot_orbit_summary          = false;
@@ -91,11 +91,21 @@ end
 OrbitDataFileLocation='500kmSSOrbitLLAT.txt';                              
 Receiver_Telescope_Diameter = 0.7;
 Receiver_Jitter             = 1E-6;
+Obscuration_Ratio           = 0.3;
 Optical_Efficiency          = (1-0.3^2)*10^(-1.1/10);
 Eyepiece_Focal_Length       = 0.076;
 Rep_Rate                    = 1E9;
 Time_Gate_Width            = 100E-12;                                     % times in s (@1GHz: ~200ps best for 1550, ~35 best for 2140)
-Spectral_Filter_Width       = 1;                                            % spectral width in nm. 0.16nm used for Daytime Micius, 1nm-3 or up to 10nm is typical.
+Spectral_Filter_Width       = 0.5;                                            % spectral width in nm. 0.16nm used for Daytime Micius, 1nm-3 or up to 10nm is typical.
+
+% AO parameters
+% Example values: replace with your AO system specifications.
+ao = components.AOSystem();
+ao.enabled = true;
+ao.f_3dB = 100;                                                             % Hz
+ao.max_zernike_correction = 35;                                             % corrected modes
+ao.ground_wind_speed = 5;                                                   % m/s
+ao.peak_wind_speed = 30;                                                    % m/s (Bufton wind)
 
 % decoy state parameters
 % as per: https://opg.optica.org/oe/fulltext.cfm?uri=oe-32-15-26776
@@ -136,9 +146,11 @@ for i = 1:nQKDSystems
     
     % Create ground station
     GS{i} = createGroundStation(Det{i}, QKDsystems(i).rxDiam,...
-        Optical_Efficiency, Eyepiece_Focal_Length, ...
+        Obscuration_Ratio, Optical_Efficiency, Eyepiece_Focal_Length, ...
         QKDsystems(i).Wavelength, QKDsystems(i).rxFOV, Receiver_Jitter, ...
         Env, [55.909723,-3.319995,10], 'Heriot-Watt');
+    GS{i}.qkd_smf_coupled = true;                                           % set the OGS receiver to be SMF coupled
+    GS{i}.adaptive_optics = ao;
 
     % RX TELESCOPE DEBUG
     tel = GS{i}.telescope;
@@ -383,7 +395,8 @@ function Env = buildEnvironment(env_dir)
                 Env = environment.Environment.load(envPath);
             end
         catch ME
-            warning('Failed to generate environment from CSVs in %s: %s', env_dir, ME.message);
+            rethrow(ME)
+            %warning('Failed to generate environment from CSVs in %s: %s', env_dir, ME.message);
         end
     end
 
@@ -457,10 +470,11 @@ function Detector = createPresetDetector(Wavelength, RepetitionRate, TimeGateWid
 end
 
 % Ground Station
-function SimGS = createGroundStation(Detector, RxDiameter, Optical_Efficiency, Eyepiece_Focal_Length, Wavelength, FOV, Jitter, Env, LLA, Name)
+function SimGS = createGroundStation(Detector, RxDiameter, Obscuration_Ratio, Optical_Efficiency, Eyepiece_Focal_Length, Wavelength, FOV, Jitter, Env, LLA, Name)
 
     RxTelescope = components.Telescope(RxDiameter, 'FOV', FOV,...          % receiver telescope
         'pointing_jitter', Jitter, ...
+        'Obscuration_Ratio', Obscuration_Ratio, ...
         'Optical_Efficiency', Optical_Efficiency, ...  
         'Wavelength', Wavelength, ...
         'Eyepiece_Focal_Length',Eyepiece_Focal_Length);
