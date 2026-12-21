@@ -246,6 +246,15 @@ end
 turbulence_model = environment.TurbulenceModel('Preset', 'HV5-7');
 
 % Build Environment object: (Headings, Elevation, Wavelength, SpectralRadiance, Transmittance, ...)
+bad = find(SR < 0);
+fprintf('Negative radiance entries: %d\n', numel(bad));
+
+if ~isempty(bad)
+    [value, idx] = min(SR(:));
+    [iw, ih, ie] = ind2sub(size(SR), idx);
+    fprintf('Minimum: %.8g at %.2f nm, heading %.1f, elevation %.1f degrees\n', ...
+        value, Wavelength(iw), Headings(ih), Elevation(ie));
+end
 Env = environment.Environment(Headings, Elevation, Wavelength, SR, Trep, "attenuation_unit", "probability", "turbulence_model", turbulence_model);
 
 % Save env in modtran_dir
