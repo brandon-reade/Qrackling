@@ -4,7 +4,7 @@
 
 repo_root = utilities.addUserPath('~\Documents\GitHub\Qrackling');
 modtran_dir = fullfile(repo_root,...
-    '+modtran\Data\HOGS\HOGS_sun_Jun21_03h00_1kmvis_300to10000_zenstep10_azistep30');
+    '+modtran\Data\HOGS\HOGS_sun_Jun21_0345UTC_vis5km');
 
 if ~isfolder(modtran_dir)
     error('MODTRAN folder not found: %s', modtran_dir);
@@ -31,6 +31,7 @@ problems = struct( ...
 
 for k = 1:numel(csvFiles)
     fname = fullfile(csvFiles(k).folder, csvFiles(k).name);
+    fprintf("Checking file: %s\n", fname)
 
     try
         [wav, tr, rad, meta] = utilities.readModtranFile(fname);
