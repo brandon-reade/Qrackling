@@ -17,6 +17,9 @@ classdef Telescope
         far_field_divergence_coefficient {mustBeScalarOrEmpty, ...
             mustBeGreaterThanOrEqual(far_field_divergence_coefficient, 1)} = 1
 
+        % Obscuration ratio (linear ratio = secondary / primary)
+        obscuration_ratio {mustBeFinite, mustBeNonnegative, mustBeLessThan(obscuration_ratio, 1)} = 0.3        % this must be specified when using fibre coupling at receiver, keep it inline with the optical efficiency
+
         % Optical efficiency (Cassegrain telescope obscuration)
         optical_efficiency {mustBeScalarOrEmpty, mustBePositive} = 1
 
@@ -70,6 +73,7 @@ classdef Telescope
                 diameter
                 options.Wavelength = []
                 options.Wavelength_Scale units.Magnitude = "nano"
+                options.Obscuration_Ratio = 0.3
                 options.Optical_Efficiency = 1 - (0.3 ^ 2)
                 options.Far_Field_Divergence_Coefficient = 1
                 options.Pointing_Jitter = 1e-6
@@ -81,6 +85,7 @@ classdef Telescope
 
             % require properties
             obj.diameter = diameter;
+            obj.obscuration_ratio = options.Obscuration_Ratio;
             obj.optical_efficiency = options.Optical_Efficiency;
             obj.far_field_divergence_coefficient = options.Far_Field_Divergence_Coefficient;
             obj.pointing_jitter = options.Pointing_Jitter;
