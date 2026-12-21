@@ -4,13 +4,7 @@ classdef TurbulenceModel
     % Contains arguments describing atmospheric turbulence according to the
     % Hufnagel-Valley model.
     %
-    % The turbulence profile is modeled as a sum of exponentials:
-    %
-    %     A*exp(-h/HA) + B*exp(-h/HB) + C*exp(-h/HC)
-    %
-    % This can be generalized to any number of terms.
-    %
-    % Original Reference for turbulence and beam spread (uplink):
+    % Reference for Cn^2 turbulence and uplink beam spread (uplink):
     % Adaptive optics benefit for quantum key distribution uplink from ground to a satellite 
     % doi: 10.1515/aot-2020-0017
     %
@@ -18,14 +12,16 @@ classdef TurbulenceModel
     % Atmospheric modeling of free-space optical transmission: satellite downlinks and horizontal channels
     % doi: 10.1007/s11082-025-08505-5
     %
-    % Scintillation and various turbulence loss factors: 
+    % Scintillation and AO correction efficiency: 
     % Intermodal quantum key distribution over an 18-km free-space channel
     % doi: 10.1038/s41534-026-01358-0
+    %
+    % Greenwood Frequency:
+    % Link budget assessment for GEO feeder links based on optical technology
+    % doi: https://doi.org/10.1002/sat.1371
     % 
-    % - If we measure Zernike coefficient variances (as in ref. above), we can estimate r0
-    % that way which is verified to be accurate.
-    % - We could also use numerical simulations for the Zernike
-    % coefficients and find r0 that way.
+    % - If we measure Zernike coefficient variances (as in ref. above), we can estimate r0 that way which is verified to be accurate.
+    % - We could also use numerical simulations for the Zernike coefficients and find r0 that way.
     %
     % This model is essential for fibre coupling and AO efficiency calculations 
     %
@@ -135,6 +131,7 @@ classdef TurbulenceModel
         end
 
 
+        %% Calculate refractive index coefficient
         function cn2_val = cn2(TurbulenceModel, h, options)
             % Compute the HV model Cn^2 value at altitude h.
             % Reference can be either with respect to sea level or altitude
@@ -204,6 +201,7 @@ classdef TurbulenceModel
         end
 
 
+        %% Calculate Fried Parameter
         function r0_val = compute_r0(TurbulenceModel, ...
                 link_direction, ...
                 wavelength, ...
@@ -332,7 +330,90 @@ classdef TurbulenceModel
             r0_val = (0.423 * k^2 .* sec_zenith .* definite_integral) .^ (-3/5);
         end
 
+        function model = set.r0(model,r0)
+            % set.r0
+            %
+            % set r0 value of turbulence model (prevents calculation in
+            % future)
+            %
+            % Syntax:
+            % model.r0 = r0
+            % 
+            % Inputs:
+            % model - scalar TurbulenceModel
+            % r0 - fried parameter >=0, either scalar or vector with
+            % dimensions equal to number of time steps
+            %
+            % Outputs:
+            % model - scalar TurbulenceModel
+            arguments
+                model (1,1) environment.TurbulenceModel
+                r0 (1,:) {mustBeNonnegative}
+            end
+            model.r0 = r0;
+        end
 
+        %% Calculate Downlink Greenwood Frequency (Hz)
+        function fG = compute_greenwood_frequency(TurbulenceModel, wavelength, elevation, slew, ao, options)
+            arguments
+                TurbulenceModel (1,1) environment.TurbulenceModel
+                wavelength (1,1) double {mustBeReal, mustBeFinite, mustBePositive}
+                elevation double {mustBeReal, mustBeFinite}
+                slew double {mustBeReal, mustBeFinite, mustBeNonnegative}   % slew: line-of-sight angular speed [rad/s]
+                ao (1,1) components.AOSystem
+                options.BottomHeight double {mustBeReal, mustBeFinite, mustBeNonnegative} = 0
+                options.TopHeight double {mustBeReal, mustBeFinite, mustBePositive} = 500e3
+                options.AtmosphereTopHeight (1,1) double ...
+                    {mustBeReal, mustBeFinite, mustBePositive} = 30e3
+            end
+
+            % initialise parameters
+            output_size = size(elevation);
+            elevation = elevation(:).';
+            slew = slew(:).';
+            bottom = options.BottomHeight(:).';
+            top = options.TopHeight(:).';
+            n = numel(elevation);
+            fG = zeros(1, n);
+
+
+            if isscalar(slew), slew = repmat(slew, 1, n); end
+            if isscalar(bottom), bottom = repmat(bottom, 1, n); end
+            if isscalar(top), top = repmat(top, 1, n); end
+
+            for i = 1:n
+                h0 = bottom(i);
+                h1 = min(top(i), options.AtmosphereTopHeight);
+        
+                if h1 <= h0
+                    continue
+                end
+        
+                sin_el = sind(elevation(i));
+        
+                % h is altitude above sea level. The slew term uses distance
+                % from the ground station to the layer along the line of sight.
+                wind = @(h) ao.ground_wind_speed ...
+                    + ao.peak_wind_speed .* exp(-((h - 9400)./4800).^2) ...
+                    + slew(i) .* (h - h0) ./ sin_el;                        % slew * distance to layer is an effective wind speed assumption, doi: 
+        
+                integrand = @(h) cn2(TurbulenceModel, h, ...
+                    'GroundStationAltitude', h0) .* wind(h).^(5/3);
+        
+                vertical_integral = integral(integrand, h0, h1, ...
+                    'RelTol', 1e-8, 'AbsTol', 1e-20);
+        
+                % Plane-parallel approximation: ds = dh / sin(elevation).
+                fG(i) = 2.31 * (wavelength * 1E-9)^(-6/5) ...
+                    * (vertical_integral / sin_el)^(3/5);
+            end
+        
+            fG = reshape(fG, output_size);
+        end
+
+
+
+        %% Calculate Beam Spread
         function [expanded_beam, r0_val] = beamSpread(TurbulenceModel, ...
                 link_direction, ...
                 wavelength, ...
@@ -417,6 +498,7 @@ classdef TurbulenceModel
                 turbulent_beam_expansion.^2);
         end
 
+        %% Calculate SMF Scintillation efficiency
         function [scint_efficiency, log_var, scint_index, beta0] = compute_scintillation(...
                 TurbulenceModel, wavelength, elevation, receiver_diameter, ...
                 link_length, options)
@@ -530,31 +612,67 @@ classdef TurbulenceModel
                 scint_efficiency(i) = exp(-log_var(i));
             end
         end
-    
-        
-        function model = set.r0(model,r0)
-            % set.r0
-            %
-            % set r0 value of turbulence model (prevents calculation in
-            % future)
-            %
-            % Syntax:
-            % model.r0 = r0
-            % 
-            % Inputs:
-            % model - scalar TurbulenceModel
-            % r0 - fried parameter >=0, either scalar or vector with
-            % dimensions equal to number of time steps
-            %
-            % Outputs:
-            % model - scalar TurbulenceModel
+  
+        %% Calculate AO efficiencies
+        function [AO_spatial_efficiency, uncorrected_mode_efficiency, corrected_mode_efficiency, spatial_phase_variance] = compute_AO_spatial_efficiency(TurbulenceModel, max_zernike_correction, r0, receiver_diameter)
             arguments
-                model (1,1) environment.TurbulenceModel
-                r0 (1,:) {mustBeNonnegative}
+                TurbulenceModel (1,1) environment.TurbulenceModel
+                max_zernike_correction (1,1) double {mustBeInteger, mustBePositive}     % Number of corrected Zernike modes
+                r0 double {mustBeFinite, mustBePositive}                                % Fried parameter
+                receiver_diameter (1,1) double {mustBePositive}                         % m
             end
-            model.r0 = r0;
+
+            % Initialise outputs
+            corrected_mode_efficiency = ones(size(r0));
+            spatial_phase_variance = zeros(size(r0));
+
+
+            % Set the Zernike coefficient dependent on the correction
+            % (ignoring piston), Check this against paper
+            switch max_zernike_correction
+                case 0
+                    zernike_coefficient = 1.0299;                           % AO OFF and no tip or tilt
+                case 1
+                    zernike_coefficient = 0.5820;                           % Tilt correction
+                case 2
+                    zernike_coefficient = 0.1340;                           % Tip-tilt correction
+                case 3
+                    zernike_coefficient = 0.1110;                           % Tip-tilt and defocus correction
+                case 4
+                    zernike_coefficient = 0.0880;
+                case 5
+                    zernike_coefficient = 0.0648;
+                case 6
+                    zernike_coefficient = 0.0587;
+                case 7
+                    zernike_coefficient = 0.0525;
+                case 8
+                    zernike_coefficient = 0.0463;
+                case 9
+                    zernike_coefficient = 0.0401;
+                otherwise
+                    zernike_coefficient = 0.294 .* max_zernike_correction .^(-sqrt(3)/2);   % Valid for large J
+            end
+
+            % Calculate the spatial phase variance for uncorrected modes
+            spatial_phase_variance = zernike_coefficient .* (receiver_diameter ./ r0).^(5/3);
+            uncorrected_mode_efficiency = exp(-spatial_phase_variance);     %Efficiency contribution from uncorrected higher-order modes
+
+            % Calculate the total AO spatial efficiency - currently assumes
+            % perfect correction on desirted Zernike modes
+            AO_spatial_efficiency = uncorrected_mode_efficiency .* corrected_mode_efficiency; 
+
         end
 
+        function [AO_temporal_efficiency, temporal_phase_variance] = compute_AO_temporal_efficiency(TurbulenceModel, greenwood_frequency, AO_3dB_freq)
+            arguments
+                TurbulenceModel (1,1) environment.TurbulenceModel
+                greenwood_frequency double  {mustBeReal, mustBeFinite, mustBeNonnegative}
+                AO_3dB_freq (1,1) double {mustBeReal, mustBeFinite, mustBePositive}
+            end
+            temporal_phase_variance = (greenwood_frequency ./ AO_3dB_freq).^(5/3);
+            AO_temporal_efficiency = exp(-temporal_phase_variance);         % this is a 1st order servo lag approximation
+        end
 
     end
 end
